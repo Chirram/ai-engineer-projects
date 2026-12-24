@@ -8,8 +8,11 @@ if venv_site_packages not in sys.path:
 import pytest
 from fastapi.testclient import TestClient
 from app.main import app
+from app.config import settings
+from app.models import GenerateRequest, Message
 
 client = TestClient(app)
+
 
 def test_health_check():
     response = client.get("/health")
@@ -17,4 +20,21 @@ def test_health_check():
     data = response.json()
     assert data["status"] == "healthy"
     assert data["service"] == "day3-llm-integration"
+
+
+def test_settings_loaded():
+    assert settings.APP_ENV is not None
+    assert isinstance(settings.PORT, int)
+
+
+def test_generate_request_validation():
+    # Valid request
+    req = GenerateRequest(prompt="Hello, world!", provider="openai", temperature=0.7)
+    assert req.prompt == "Hello, world!"
+    assert req.provider == "openai"
+
+    # Invalid temperature should raise validation error via Pydantic
+    with pytest.raises(Exception):
+        GenerateRequest(prompt="Test", temperature=3.0)
+
 
