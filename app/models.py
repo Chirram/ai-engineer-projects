@@ -23,11 +23,11 @@ class GenerateRequest(BaseModel):
     messages: list[Message] | None = Field(
         None, description="List of chat messages for conversational history"
     )
-    provider: Literal["openai", "anthropic"] = Field(
-        "openai", description="LLM provider to use ('openai' or 'anthropic')"
+    provider: Literal["openai", "anthropic", "groq", "gemini"] = Field(
+        "groq", description="LLM provider to use ('openai', 'anthropic', 'groq', 'gemini')"
     )
     model: str | None = Field(
-        None, description="Model identifier (e.g. 'gpt-4o-mini', 'claude-3-haiku')"
+        None, description="Model identifier (e.g. 'gpt-4o-mini', 'claude-3-haiku', 'llama-3.3-70b-versatile', 'gemini-1.5-flash')"
     )
     temperature: confloat(ge=0.0, le=2.0) | None = Field(
         0.7, description="Sampling temperature between 0.0 and 2.0"
@@ -53,11 +53,12 @@ class GenerationResponse(BaseModel):
     """Standardized response model for LLM generation."""
 
     id: str = Field(..., description="Unique response identifier")
-    provider: str = Field(..., description="Provider used ('openai' or 'anthropic')")
+    provider: str = Field(..., description="Provider used ('openai', 'anthropic', 'groq', 'gemini')")
     model: str = Field(..., description="Model used for generation")
     content: str = Field(..., description="Generated text content")
     finish_reason: str = Field("stop", description="Reason generation finished")
     usage: TokenUsage = Field(..., description="Token usage and cost breakdown")
     correlation_id: str = Field(..., description="Request correlation ID for tracing")
+
 
 
