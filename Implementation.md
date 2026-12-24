@@ -1,4 +1,4 @@
-# Task: Build Day 3 – LLM API Integration Platform
+# Task: Build Day 3 – LLM API Integration Platform (Groq & Gemini)
 
 Act as a Senior Python Backend Engineer and help me implement a production-quality LLM integration service using Python and FastAPI.
 
@@ -17,9 +17,8 @@ I want to understand the implementation, not just generate code.
 ## 2. Project Objective
 
 Build a modular LLM integration service that supports:
-
-- OpenAI integration.
-- Anthropic integration.
+- **Groq integration** (default provider).
+- **Google Gemini integration**.
 - Provider-independent abstraction.
 - Asynchronous LLM API calls.
 - Streaming responses using Server-Sent Events (SSE).
@@ -39,9 +38,8 @@ Build a modular LLM integration service that supports:
 - FastAPI
 - Pydantic
 - Pydantic Settings
-- OpenAI Python SDK
-- Anthropic Python SDK
-- httpx
+- Groq Python SDK / httpx
+- Google GenAI SDK / httpx
 - pytest
 - uvicorn
 
@@ -49,10 +47,9 @@ Use modern Python practices, type hints, async/await and dependency injection.
 
 ## 4. Architecture
 
-Use a modular architecture.
+Use a modular architecture focused strictly on Groq and Gemini.
 
-Suggested initial structure:
-
+Suggested structure:
 day3-llm-integration/
     app/
         __init__.py
@@ -63,41 +60,32 @@ day3-llm-integration/
         providers/
             __init__.py
             base.py
-            openai_provider.py
-            anthropic_provider.py
+            groq_provider.py
+            gemini_provider.py
+            factory.py
     tests/
         test_api.py
+        test_models.py
+        test_providers.py
     .env
     .env.example
     .gitignore
     requirements.txt
 
-Expand the structure only when there is a clear architectural reason.
+## 5. Engineering Guidelines & Optimization Rules
 
-## 5. Implementation Rules
-
-IMPORTANT:
-
-1. Do not generate the entire application in one shot.
-2. Implement one logical feature at a time.
-3. Before implementing a feature, explain what it does and why it is needed.
+1. **Token Efficiency**: Read only relevant sections of files instead of loading entire files every time.
+2. **Provider Focus**: Focus exclusively on **Groq** and **Gemini** providers, ignoring and omitting all others.
+3. Do not generate the entire application in one shot; implement one logical feature at a time.
 4. Explain architectural decisions using Java and Spring Boot comparisons wherever relevant.
 5. Create complete files rather than disconnected code fragments.
 6. Before modifying an existing file, inspect its current contents.
 7. Avoid unnecessary dependencies and overengineering.
 8. Follow SOLID principles where appropriate.
 9. Keep business logic independent of provider-specific SDKs.
-10. Use environment variables for secrets and configuration.
-11. Never hardcode API keys.
-12. Never commit secrets or expose them in logs.
-13. Add meaningful error handling.
-14. Write automated tests using mocked provider responses. Tests must not require paid API calls.
-15. Run tests and resolve errors before declaring a feature complete.
+10. Use environment variables for secrets and configuration. Never hardcode API keys or expose them in logs.
+11. Add meaningful error handling and automated tests using mocked provider responses.
 
-## 6. Production Engineering Requirements
-
-Implement appropriate:
-- Request validation.
 - Connection and request timeouts.
 - Bounded retries.
 - Exponential backoff with jitter.

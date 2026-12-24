@@ -23,11 +23,11 @@ class GenerateRequest(BaseModel):
     messages: list[Message] | None = Field(
         None, description="List of chat messages for conversational history"
     )
-    provider: Literal["openai", "anthropic", "groq", "gemini"] = Field(
-        "groq", description="LLM provider to use ('openai', 'anthropic', 'groq', 'gemini')"
+    provider: Literal["groq", "gemini"] = Field(
+        "groq", description="LLM provider to use ('groq', 'gemini')"
     )
     model: str | None = Field(
-        None, description="Model identifier (e.g. 'gpt-4o-mini', 'claude-3-haiku', 'llama-3.3-70b-versatile', 'gemini-1.5-flash')"
+        None, description="Model identifier (e.g. 'llama-3.3-70b-versatile', 'gemini-1.5-flash')"
     )
     temperature: confloat(ge=0.0, le=2.0) | None = Field(
         0.7, description="Sampling temperature between 0.0 and 2.0"
