@@ -1,0 +1,66 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+.DS_Store
+*.pyc
+
+# Node / Next.js frontend
+node_modules/
+.next/
+out/
+dist/
+build/
+coverage/
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Python / uv / FastAPI backend
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+uv.lock
+poetry.lock
+
+# Java / Maven / Gradle microservice
+target/
+.gradle/
+build/
+*.jar
+*.war
+*.class
+.mvn/wrapper/maven-wrapper.jar
+
+# Git, IDE & OS metadata
+.git/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Environment secrets & local data
+.env
+.env.*
+!.env.example
+*.log
+*.sqlite
+*.db
+tmp/
+temp/
+
+# Large binary/media assets
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.ico
+*.pdf
+*.zip
