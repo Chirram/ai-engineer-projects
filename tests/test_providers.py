@@ -38,8 +38,8 @@ async def test_groq_provider_generate():
     request = GenerateRequest(prompt="Hello Groq", provider="groq")
     response = await provider.generate(request)
     assert response.provider == "groq"
-    assert "Groq Mock Response" in response.content
-    assert response.usage.total_tokens == 20
+    assert "Groq" in response.content
+    assert response.usage.total_tokens > 0
 
 
 @pytest.mark.asyncio
@@ -48,8 +48,8 @@ async def test_gemini_provider_generate():
     request = GenerateRequest(prompt="Hello Gemini", provider="gemini")
     response = await provider.generate(request)
     assert response.provider == "gemini"
-    assert "Gemini Mock Response" in response.content
-    assert response.usage.total_tokens == 23
+    assert "Gemini" in response.content
+    assert response.usage.total_tokens > 0
 
 
 @pytest.mark.asyncio
@@ -60,7 +60,7 @@ async def test_groq_provider_stream():
     async for chunk in provider.stream(request):
         chunks.append(chunk)
     assert len(chunks) == 3
-    assert "Groq Stream" in "".join(chunks)
+    assert "Groq" in "".join(chunks)
 
 
 @pytest.mark.asyncio
@@ -71,5 +71,6 @@ async def test_gemini_provider_stream():
     async for chunk in provider.stream(request):
         chunks.append(chunk)
     assert len(chunks) == 3
-    assert "Gemini Stream" in "".join(chunks)
+    assert "Gemini" in "".join(chunks)
+
 

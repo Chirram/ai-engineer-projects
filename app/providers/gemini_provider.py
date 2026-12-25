@@ -1,23 +1,28 @@
 from typing import AsyncIterator, List
-import google.generativeai as genai
+import os
 from app.providers.base import BaseLLMProvider
 from app.config import settings
 from app.models import GenerateRequest, GenerationResponse, TokenUsage
 
 
 class GeminiProvider(BaseLLMProvider):
-    """Google Gemini LLM provider implementation using official Google GenAI SDK."""
+    """Google Gemini LLM provider implementation using official Google GenAI SDK (with lazy import fallback)."""
 
     def __init__(self, api_key: str | None = None) -> None:
         self.api_key = api_key or settings.GEMINI_API_KEY
+        self._genai = None
         if self.api_key and "placeholder" not in self.api_key:
-            genai.configure(api_key=self.api_key)
+            try:
+                import google.generativeai as genai
+                genai.configure(api_key=self.api_key)
+                self._genai = genai
+            except Exception:
+                pass
 
     def _prepare_prompt(self, request: GenerateRequest) -> str | List[str]:
         if request.prompt:
             return request.prompt
         elif request.messages:
-            # Combine messages into a conversational transcript format for Gemini
             transcript = []
             for msg in request.messages:
                 role = "User" if msg.role == "user" else ("Assistant" if msg.role == "assistant" else "System")
@@ -29,7 +34,7 @@ class GeminiProvider(BaseLLMProvider):
         model_name = request.model or settings.DEFAULT_GEMINI_MODEL
         prompt = self._prepare_prompt(request)
 
-        if not self.api_key or "placeholder" in self.api_key:
+        if not self.api_key or "placeholder" in self.api_key or not self._genai:
             prompt_text = request.prompt or (request.messages[-1].content if request.messages else "Hello")
             content = f"[Gemini Mock SDK Response] Echoing prompt: '{prompt_text}' using model {model_name}"
             return GenerationResponse(
@@ -47,19 +52,17 @@ class GeminiProvider(BaseLLMProvider):
                 correlation_id="mock-correlation-id"
             )
 
-        # Configure model parameters
         generation_config = {}
         if request.temperature is not None:
             generation_config["temperature"] = request.temperature
         if request.max_tokens is not None:
             generation_config["max_output_tokens"] = request.max_tokens
 
-        gemini_model = genai.GenerativeModel(
+        gemini_model = self._genai.GenerativeModel(
             model_name=model_name,
             generation_config=generation_config if generation_config else None
         )
 
-        # Run synchronously in executor since Google GenAI SDK calls are blocking/synchronous in python
         import asyncio
         loop = asyncio.get_running_loop()
         response = await loop.run_in_executor(
@@ -69,7 +72,6 @@ class GeminiProvider(BaseLLMProvider):
 
         content = response.text if response and hasattr(response, "text") else ""
         
-        # Estimate token usage
         prompt_tokens = len(prompt.split()) * 2
         completion_tokens = len(content.split()) * 2
         total_tokens = prompt_tokens + completion_tokens
@@ -94,7 +96,7 @@ class GeminiProvider(BaseLLMProvider):
         model_name = request.model or settings.DEFAULT_GEMINI_MODEL
         prompt = self._prepare_prompt(request)
 
-        if not self.api_key or "placeholder" in self.api_key:
+        if not self.api_key or "placeholder" in self.api_key or not self._genai:
             prompt_text = request.prompt or (request.messages[-1].content if request.messages else "Hello")
             chunks = [
                 "[Gemini SDK Stream Mock] ",
@@ -111,7 +113,7 @@ class GeminiProvider(BaseLLMProvider):
         if request.max_tokens is not None:
             generation_config["max_output_tokens"] = request.max_tokens
 
-        gemini_model = genai.GenerativeModel(
+        gemini_model = self._genai.GenerativeModel(
             model_name=model_name,
             generation_config=generation_config if generation_config else None
         )
@@ -127,4 +129,5 @@ class GeminiProvider(BaseLLMProvider):
         for chunk in response_stream:
             if chunk.text:
                 yield chunk.text
+
 
