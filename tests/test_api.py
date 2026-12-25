@@ -25,7 +25,7 @@ def test_settings_loaded():
     assert settings.APP_ENV is not None
     assert isinstance(settings.PORT, int)
     assert settings.DEFAULT_PROVIDER == "groq"
-    assert settings.DEFAULT_GROQ_MODEL == "llama-3.3-70b-versatile"
+    assert settings.DEFAULT_GROQ_MODEL == "openai/gpt-oss-120b"
 
 
 def test_generate_endpoint_groq():

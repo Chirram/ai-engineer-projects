@@ -44,7 +44,7 @@ class GenerateRequest(BaseModel):
         "groq", description="LLM provider to use ('groq', 'gemini')"
     )
     model: str | None = Field(
-        None, description="Model identifier (e.g. 'llama-3.3-70b-versatile', 'gemini-1.5-flash')"
+        None, description="Model identifier (e.g. 'openai/gpt-oss-120b', 'gemini-1.5-flash')"
     )
     temperature: confloat(ge=0.0, le=2.0) | None = Field(
         0.7, description="Sampling temperature between 0.0 and 2.0"
@@ -66,7 +66,7 @@ class GenerateRequest(BaseModel):
                 {
                     "prompt": "Explain quantum computing in 2 sentences.",
                     "provider": "groq",
-                    "model": "llama-3.3-70b-versatile",
+                    "model": "openai/gpt-oss-120b",
                     "temperature": 0.7,
                     "max_tokens": 1024,
                     "stream": False

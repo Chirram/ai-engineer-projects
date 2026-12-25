@@ -28,7 +28,7 @@ class Settings(BaseSettings):
 
     # Default LLM configurations (Groq as default provider and model)
     DEFAULT_PROVIDER: str = "groq"
-    DEFAULT_GROQ_MODEL: str = "llama-3.3-70b-versatile"
+    DEFAULT_GROQ_MODEL: str = "openai/gpt-oss-120b"
     DEFAULT_GEMINI_MODEL: str = "gemini-1.5-flash"
 
     # Reliability and Fallback Configuration
