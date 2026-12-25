@@ -104,10 +104,15 @@ class GeminiProvider(BaseLLMProvider):
         try:
             response = await self._call_gemini_api(gemini_model, prompt)
         except Exception as primary_err:
-            logger.warning(f"GeminiProvider primary call failed ({primary_err}). Attempting fallback to GeminiMockProvider.")
-            from app.providers.gemini_mock_provider import GeminiMockProvider
-            mock_fallback = GeminiMockProvider(api_key=self.api_key)
-            return await mock_fallback.generate(request)
+            logger.warning(f"GeminiProvider primary call failed ({primary_err}). Attempting fallback to GroqProvider.")
+            try:
+                from app.providers.groq_provider import GroqProvider
+                groq_fallback = GroqProvider(api_key=settings.GROQ_API_KEY)
+                fallback_req = request.model_copy(update={"provider": "groq", "model": settings.DEFAULT_GROQ_MODEL})
+                return await groq_fallback.generate(fallback_req)
+            except Exception as fallback_err:
+                logger.error(f"GeminiProvider fallback to GroqProvider also failed: {fallback_err}")
+                raise primary_err
 
         content = response.text if response and hasattr(response, "text") else ""
         
@@ -185,16 +190,16 @@ class GeminiProvider(BaseLLMProvider):
 
         try:
             response_stream = await loop.run_in_executor(None, do_stream)
-        except Exception:
-            from app.providers.gemini_mock_provider import GeminiMockProvider
-            mock_fallback = GeminiMockProvider(api_key=self.api_key)
-            async for chunk in mock_fallback.stream(request):
+            for chunk in response_stream:
+                if chunk.text:
+                    yield chunk.text
+        except Exception as primary_err:
+            logger.warning(f"GeminiProvider stream failed ({primary_err}). Attempting fallback to GroqProvider stream.")
+            from app.providers.groq_provider import GroqProvider
+            groq_fallback = GroqProvider(api_key=settings.GROQ_API_KEY)
+            fallback_req = request.model_copy(update={"provider": "groq", "model": settings.DEFAULT_GROQ_MODEL})
+            async for chunk in groq_fallback.stream(fallback_req):
                 yield chunk
-            return
-
-        for chunk in response_stream:
-            if chunk.text:
-                yield chunk.text
 
 
 

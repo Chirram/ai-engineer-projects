@@ -82,7 +82,18 @@ class GroqProvider(BaseLLMProvider):
                 "content": f"Please respond strictly in JSON format matching this JSON schema: {json.dumps(request.response_schema)}"
             })
 
-        response = await self._call_groq_api(kwargs)
+        try:
+            response = await self._call_groq_api(kwargs)
+        except Exception as primary_err:
+            logger.warning(f"GroqProvider primary call failed ({primary_err}). Attempting fallback to GeminiProvider.")
+            try:
+                from app.providers.gemini_provider import GeminiProvider
+                gemini_fallback = GeminiProvider(api_key=settings.GEMINI_API_KEY)
+                fallback_req = request.model_copy(update={"provider": "gemini", "model": settings.DEFAULT_GEMINI_MODEL})
+                return await gemini_fallback.generate(fallback_req)
+            except Exception as fallback_err:
+                logger.error(f"GroqProvider fallback to GeminiProvider also failed: {fallback_err}")
+                raise primary_err
 
         choice = response.choices[0]
         usage = response.usage
@@ -153,11 +164,18 @@ class GroqProvider(BaseLLMProvider):
                 "content": f"Please respond strictly in JSON format matching this JSON schema: {json.dumps(request.response_schema)}"
             })
 
-        stream_response = await self._call_groq_api(kwargs)
-
-        async for chunk in stream_response:
-            if chunk.choices and chunk.choices[0].delta and chunk.choices[0].delta.content:
-                yield chunk.choices[0].delta.content
+        try:
+            stream_response = await self._call_groq_api(kwargs)
+            async for chunk in stream_response:
+                if chunk.choices and chunk.choices[0].delta and chunk.choices[0].delta.content:
+                    yield chunk.choices[0].delta.content
+        except Exception as primary_err:
+            logger.warning(f"GroqProvider stream failed ({primary_err}). Attempting fallback to GeminiProvider stream.")
+            from app.providers.gemini_provider import GeminiProvider
+            gemini_fallback = GeminiProvider(api_key=settings.GEMINI_API_KEY)
+            fallback_req = request.model_copy(update={"provider": "gemini", "model": settings.DEFAULT_GEMINI_MODEL})
+            async for chunk in gemini_fallback.stream(fallback_req):
+                yield chunk
 
 
 
