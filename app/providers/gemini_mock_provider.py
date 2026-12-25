@@ -10,17 +10,6 @@ class GeminiMockProvider(BaseLLMProvider):
     def __init__(self, api_key: str | None = None) -> None:
         self.api_key = api_key or settings.GEMINI_API_KEY
 
-    def _prepare_prompt(self, request: GenerateRequest) -> str:
-        if request.prompt:
-            return request.prompt
-        elif request.messages:
-            transcript = []
-            for msg in request.messages:
-                role = "User" if msg.role == "user" else ("Assistant" if msg.role == "assistant" else "System")
-                transcript.append(f"{role}: {msg.content}")
-            return "\n".join(transcript)
-        return "Hello"
-
     async def generate(self, request: GenerateRequest) -> GenerationResponse:
         model_name = request.model or settings.DEFAULT_GEMINI_MODEL
         prompt = self._prepare_prompt(request)
@@ -52,3 +41,4 @@ class GeminiMockProvider(BaseLLMProvider):
         ]
         for chunk in chunks:
             yield chunk
+
