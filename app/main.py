@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from typing import Any
 
 import sys
@@ -12,6 +13,9 @@ from fastapi.responses import StreamingResponse
 from app.models import GenerateRequest, GenerationResponse
 from app.service import LLMService
 from app.config import settings
+from app.database import engine, Base
+from app.db_models import LLMUsageLog
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -28,10 +32,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-
-from contextlib import asynccontextmanager
-from app.database import engine, Base
-from app.db_models import LLMUsageLog
 
 
 @app.get("/health", tags=["Health"])
