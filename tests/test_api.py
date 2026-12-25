@@ -81,6 +81,7 @@ def test_generate_endpoint_structured_output():
     assert "result" in data["structured_data"]
     assert data["structured_data"]["status"] == "success"
 
+
 def test_generate_endpoint_tool_calling():
     tool = {
         "name": "get_current_weather",
@@ -108,6 +109,36 @@ def test_generate_endpoint_tool_calling():
     assert len(data["tool_calls"]) == 1
     assert data["tool_calls"][0]["name"] == "get_current_weather"
     assert "location" in data["tool_calls"][0]["arguments"]
+
+
+def test_generate_endpoint_tool_calling_gemini():
+    tool = {
+        "name": "get_stock_price",
+        "description": "Get the stock price for a given ticker symbol",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "ticker": {"type": "string", "description": "Stock ticker symbol, e.g. AAPL"}
+            },
+            "required": ["ticker"]
+        }
+    }
+    response = client.post(
+        "/api/v1/generate",
+        json={
+            "prompt": "What is the stock price of AAPL?",
+            "provider": "gemini",
+            "tools": [tool]
+        }
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["provider"] == "gemini"
+    assert data["tool_calls"] is not None
+    assert len(data["tool_calls"]) == 1
+    assert data["tool_calls"][0]["name"] == "get_stock_price"
+    assert "ticker" in data["tool_calls"][0]["arguments"]
+
 
 
 
