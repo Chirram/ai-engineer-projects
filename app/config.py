@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     ENABLE_FALLBACK: bool = True
     FALLBACK_PROVIDER: str = "gemini"
 
+    # Database Configuration
+    DATABASE_URL: str = "postgresql+psycopg://postgres:postgres@localhost:5432/llm_integration"
+
+
 
 # Global settings instance (singleton pattern)
 settings = Settings()
