@@ -13,11 +13,25 @@ from app.models import GenerateRequest, GenerationResponse
 from app.service import LLMService
 from app.config import settings
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Auto-create database tables on startup if they don't exist
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    yield
+
+
 app = FastAPI(
     title="Day 3 LLM Integration Platform",
     description="Production-quality LLM integration service supporting Groq and Gemini with Strategy pattern, streaming, and mock feature flags.",
     version="1.0.0",
+    lifespan=lifespan,
 )
+
+
+from contextlib import asynccontextmanager
+from app.database import engine, Base
+from app.db_models import LLMUsageLog
 
 
 @app.get("/health", tags=["Health"])
