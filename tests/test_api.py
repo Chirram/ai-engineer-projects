@@ -28,35 +28,25 @@ def test_settings_loaded():
 
 
 def test_generate_endpoint_groq():
-    original_flag = settings.USE_MOCK_PROVIDERS
-    settings.USE_MOCK_PROVIDERS = True
-    try:
-        response = client.post(
-            "/api/v1/generate",
-            json={"prompt": "Hello API", "provider": "groq", "stream": False}
-        )
-        assert response.status_code == 200
-        data = response.json()
-        assert data["provider"] == "groq"
-        assert "Groq" in data["content"]
-    finally:
-        settings.USE_MOCK_PROVIDERS = original_flag
+    response = client.post(
+        "/api/v1/generate",
+        json={"prompt": "Hello API", "provider": "groq", "stream": False}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["provider"] == "groq"
+    assert "Groq" in data["content"]
 
 
 def test_generate_endpoint_gemini():
-    original_flag = settings.USE_MOCK_PROVIDERS
-    settings.USE_MOCK_PROVIDERS = True
-    try:
-        response = client.post(
-            "/api/v1/generate",
-            json={"prompt": "Hello Gemini API", "provider": "gemini", "stream": False}
-        )
-        assert response.status_code == 200
-        data = response.json()
-        assert data["provider"] == "gemini"
-        assert "Gemini" in data["content"]
-    finally:
-        settings.USE_MOCK_PROVIDERS = original_flag
+    response = client.post(
+        "/api/v1/generate",
+        json={"prompt": "Hello Gemini API", "provider": "gemini", "stream": False}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["provider"] == "gemini"
+    assert "Gemini" in data["content"]
 
 
 def test_generate_endpoint_invalid_provider():
@@ -65,6 +55,7 @@ def test_generate_endpoint_invalid_provider():
         json={"prompt": "Hello", "provider": "unknown_provider"}
     )
     assert response.status_code == 422
+
 
 
 

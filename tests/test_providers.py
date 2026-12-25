@@ -6,20 +6,10 @@ if venv_site_packages not in sys.path:
     sys.path.insert(0, venv_site_packages)
 
 import pytest
-from app.config import settings
 from app.models import GenerateRequest
 from app.providers.factory import LLMFactory
 from app.providers.groq_mock_provider import GroqMockProvider
 from app.providers.gemini_mock_provider import GeminiMockProvider
-
-
-@pytest.fixture(autouse=True)
-def enable_mock_providers():
-    """Ensure USE_MOCK_PROVIDERS is True during provider unit tests."""
-    original_flag = settings.USE_MOCK_PROVIDERS
-    settings.USE_MOCK_PROVIDERS = True
-    yield
-    settings.USE_MOCK_PROVIDERS = original_flag
 
 
 def test_factory_returns_groq_mock():
@@ -82,6 +72,7 @@ async def test_gemini_provider_stream():
         chunks.append(chunk)
     assert len(chunks) == 3
     assert "Gemini Mock Stream" in "".join(chunks)
+
 
 
 
