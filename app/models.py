@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Literal, Dict, Any, Type
 from pydantic import BaseModel, Field, conint, confloat
 
 
@@ -36,6 +36,9 @@ class GenerateRequest(BaseModel):
         1024, description="Maximum number of tokens to generate"
     )
     stream: bool = Field(False, description="Whether to stream response using SSE")
+    response_schema: Dict[str, Any] | None = Field(
+        None, description="JSON Schema dictionary for structured output validation (Phase 9)"
+    )
 
 
 class TokenUsage(BaseModel):
@@ -53,12 +56,16 @@ class GenerationResponse(BaseModel):
     """Standardized response model for LLM generation."""
 
     id: str = Field(..., description="Unique response identifier")
-    provider: str = Field(..., description="Provider used ('openai', 'anthropic', 'groq', 'gemini')")
+    provider: str = Field(..., description="Provider used ('groq', 'gemini')")
     model: str = Field(..., description="Model used for generation")
     content: str = Field(..., description="Generated text content")
     finish_reason: str = Field("stop", description="Reason generation finished")
     usage: TokenUsage = Field(..., description="Token usage and cost breakdown")
     correlation_id: str = Field(..., description="Request correlation ID for tracing")
+    structured_data: Dict[str, Any] | None = Field(
+        None, description="Parsed and validated JSON data when response_schema is provided"
+    )
+
 
 
 

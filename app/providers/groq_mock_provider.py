@@ -1,3 +1,4 @@
+import json
 from typing import AsyncIterator, List
 from app.providers.base import BaseLLMProvider
 from app.config import settings
@@ -14,8 +15,18 @@ class GroqMockProvider(BaseLLMProvider):
         prompt_text = request.prompt or (request.messages[-1].content if request.messages else "Hello")
         model = request.model or settings.DEFAULT_GROQ_MODEL
         
-        content = f"[Groq Mock Provider] Echoing prompt: '{prompt_text}' using model {model}"
+        if request.response_schema:
+            content = json.dumps({"result": f"Groq Mock structured output for: {prompt_text}", "status": "success"})
+        else:
+            content = f"[Groq Mock Provider] Echoing prompt: '{prompt_text}' using model {model}"
         
+        structured_data = None
+        if request.response_schema:
+            try:
+                structured_data = json.loads(content)
+            except Exception:
+                pass
+
         return GenerationResponse(
             id=f"groq-mock-{id(request)}",
             provider="groq",
@@ -28,7 +39,8 @@ class GroqMockProvider(BaseLLMProvider):
                 total_tokens=25,
                 estimated_cost_usd=0.0001
             ),
-            correlation_id="mock-correlation-id"
+            correlation_id="mock-correlation-id",
+            structured_data=structured_data
         )
 
     async def stream(self, request: GenerateRequest) -> AsyncIterator[str]:
@@ -41,3 +53,4 @@ class GroqMockProvider(BaseLLMProvider):
         ]
         for chunk in chunks:
             yield chunk
+
