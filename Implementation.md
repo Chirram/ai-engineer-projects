@@ -153,8 +153,79 @@ Phase 11: Reliability mechanisms.
 
 Phase 12: Usage tracking, cost calculation and observability.
 
-Phase 13: Automated testing and final architecture review.
-
+Phase 13: Automated testing (unit+integration for all concerns) and final architecture review.
+- API Layer -> FastAPI endpoints · Request validation · SSE
+- Application Service Layer -> LLM orchestration · Provider selection · Business rules
+- Provider Abstraction Layer -> Common interfaces · Request/response contracts
+- Provider specific adapters -> external providers
+- Cross cutting concerns
+    - Reliability (Retries, Circuit breakers, timeouts, fallbacks, rate limiting)
+        - Timeouts.
+        - Retries.
+        - Circuit breakers.
+        - Fallback.
+        - Graceful degradation.
+        - Client disconnect handling.
+        - Provider error normalization.
+        - Cancellation and cleanup.
+    - Cost tracking & optimization -> Review to get cost per customer/request/feature:
+        - Token consumption per request.
+        - Model selection.
+        - Output limits.
+        - Repeated prompt overhead.
+        - Caching opportunities.
+        - Provider pricing configuration.
+        - Tenant-level cost attribution.
+    - Observability -> Review whether we can understand what's happening in production -> We should have:
+        Signal:	Examples
+        Logs:	Request ID, provider, errors
+        Metrics:	Latency, token usage, cost
+        Traces:	API → service → provider
+        Alerts:	Error spikes, cost anomalies
+        Dashboards:	Provider performance
+        Ideally, we should understand the difference between:
+        - Time to first token (TTFT).
+        - Total generation latency.
+        - Provider response latency.
+        - Application processing latency.
+    - Security
+        - Secret management.
+        - Authentication.
+        - Authorization.
+        - Tenant isolation.
+        - Input validation.
+        - Prompt injection considerations.
+        - Sensitive data handling.
+        - Logging policies.
+        - Tool execution permissions.
+    - Scalability - We should evaluate:
+        - Can the application handle concurrent LLM requests?
+        - Are asynchronous operations used correctly?
+        - Are connections reused?
+        - Are concurrency limits enforced?
+        - Can expensive requests be queued?
+        - Can the service scale horizontally?
+        - Are provider quotas considered?
+    - Maintainability -> Ask:
+        - Are type hints used consistently?
+        - Are Pydantic models well-defined?
+        - Are exceptions meaningful?
+        - Are configurations centralized?
+        - Is code duplicated?
+        - Are dependencies justified?
+        - Is the project structure understandable?
+        - Can another engineer extend the system?
+        The objective is not to maximize the number of design patterns. It's to make future changes predictable and safe.
+    - Deployment readiness
+        Even though we're not building a Kubernetes deployment as part of Day 3, we should evaluate:
+        - Environment-based configuration.
+        - Dependency pinning.
+        - Health endpoints.
+        - Container compatibility.
+        - Graceful shutdown.
+        - Resource limits.
+        - Startup validation.
+        - Deployment-specific secret injection.
 ## 8. Cline Operating Instructions
 
 You must follow these rules:
