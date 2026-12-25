@@ -1,14 +1,31 @@
-from typing import Literal, Dict, Any, Type
+from typing import Literal, Dict, Any, Type, List
 from pydantic import BaseModel, Field, conint, confloat
 
 
 class Message(BaseModel):
     """Represents a chat message in a conversation."""
 
-    role: Literal["system", "user", "assistant"] = Field(
+    role: Literal["system", "user", "assistant", "tool"] = Field(
         ..., description="The role of the message author"
     )
     content: str = Field(..., min_length=1, description="The content of the message")
+    name: str | None = Field(None, description="Name of the tool/function (if role is tool)")
+
+
+class ToolDefinition(BaseModel):
+    """Definition of a tool/function available to the LLM (Phase 10)."""
+
+    name: str = Field(..., description="Name of the function")
+    description: str = Field(..., description="Description of what the function does")
+    parameters: Dict[str, Any] = Field(..., description="JSON Schema for function parameters")
+
+
+class ToolCall(BaseModel):
+    """Represents a tool call initiated by the LLM."""
+
+    id: str = Field(..., description="Unique tool call identifier")
+    name: str = Field(..., description="Name of the function called")
+    arguments: Dict[str, Any] = Field(..., description="Arguments passed to the function")
 
 
 class GenerateRequest(BaseModel):
@@ -39,6 +56,9 @@ class GenerateRequest(BaseModel):
     response_schema: Dict[str, Any] | None = Field(
         None, description="JSON Schema dictionary for structured output validation (Phase 9)"
     )
+    tools: List[ToolDefinition] | None = Field(
+        None, description="List of available tools/functions for tool calling (Phase 10)"
+    )
 
 
 class TokenUsage(BaseModel):
@@ -65,6 +85,10 @@ class GenerationResponse(BaseModel):
     structured_data: Dict[str, Any] | None = Field(
         None, description="Parsed and validated JSON data when response_schema is provided"
     )
+    tool_calls: List[ToolCall] | None = Field(
+        None, description="List of tool/function calls requested by the LLM (Phase 10)"
+    )
+
 
 
 

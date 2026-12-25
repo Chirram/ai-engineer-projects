@@ -81,6 +81,34 @@ def test_generate_endpoint_structured_output():
     assert "result" in data["structured_data"]
     assert data["structured_data"]["status"] == "success"
 
+def test_generate_endpoint_tool_calling():
+    tool = {
+        "name": "get_current_weather",
+        "description": "Get the current weather in a given location",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "location": {"type": "string", "description": "The city and state, e.g. San Francisco, CA"},
+                "unit": {"type": "string", "enum": ["celsius", "fahrenheit"]}
+            },
+            "required": ["location"]
+        }
+    }
+    response = client.post(
+        "/api/v1/generate",
+        json={
+            "prompt": "What is the weather in San Francisco?",
+            "provider": "groq",
+            "tools": [tool]
+        }
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["tool_calls"] is not None
+    assert len(data["tool_calls"]) == 1
+    assert data["tool_calls"][0]["name"] == "get_current_weather"
+    assert "location" in data["tool_calls"][0]["arguments"]
+
 
 
 

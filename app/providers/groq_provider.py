@@ -3,7 +3,7 @@ from typing import AsyncIterator, List
 from groq import AsyncGroq
 from app.providers.base import BaseLLMProvider
 from app.config import settings
-from app.models import GenerateRequest, GenerationResponse, TokenUsage, Message
+from app.models import GenerateRequest, GenerationResponse, TokenUsage, Message, ToolCall
 
 
 class GroqProvider(BaseLLMProvider):
@@ -24,7 +24,21 @@ class GroqProvider(BaseLLMProvider):
             "max_tokens": request.max_tokens,
         }
 
-        if request.response_schema:
+        if request.tools:
+            kwargs["tools"] = [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": tool.name,
+                        "description": tool.description,
+                        "parameters": tool.parameters,
+                    }
+                }
+                for tool in request.tools
+            ]
+            kwargs["tool_choice"] = "auto"
+
+        if request.response_schema and not request.tools:
             kwargs["response_format"] = {"type": "json_object"}
             messages.append({
                 "role": "system",
@@ -50,6 +64,22 @@ class GroqProvider(BaseLLMProvider):
             except Exception:
                 structured_data = {"raw_content": content}
 
+        tool_calls = None
+        if choice.message.tool_calls:
+            tool_calls = []
+            for tc in choice.message.tool_calls:
+                try:
+                    args = json.loads(tc.function.arguments)
+                except Exception:
+                    args = {"raw_arguments": tc.function.arguments}
+                tool_calls.append(
+                    ToolCall(
+                        id=tc.id,
+                        name=tc.function.name,
+                        arguments=args
+                    )
+                )
+
         return GenerationResponse(
             id=response.id,
             provider="groq",
@@ -63,7 +93,8 @@ class GroqProvider(BaseLLMProvider):
                 estimated_cost_usd=round(estimated_cost, 6)
             ),
             correlation_id=response.id,
-            structured_data=structured_data
+            structured_data=structured_data,
+            tool_calls=tool_calls
         )
 
     async def stream(self, request: GenerateRequest) -> AsyncIterator[str]:
@@ -90,6 +121,7 @@ class GroqProvider(BaseLLMProvider):
         async for chunk in stream_response:
             if chunk.choices and chunk.choices[0].delta and chunk.choices[0].delta.content:
                 yield chunk.choices[0].delta.content
+
 
 
 
