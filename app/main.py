@@ -1,3 +1,5 @@
+from typing import Any
+
 import sys
 import os
 
@@ -50,6 +52,39 @@ async def generate_text(request: GenerateRequest) -> GenerationResponse:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+
+@app.get("/api/v1/metrics", tags=["Observability"])
+async def get_metrics() -> dict[str, Any]:
+    """Retrieve aggregated usage metrics and cost reports from PostgreSQL."""
+    try:
+        from app.database import AsyncSessionLocal
+        from app.db_models import LLMUsageLog
+        from sqlalchemy import select, func
+
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(
+                select(
+                    LLMUsageLog.provider,
+                    func.count(LLMUsageLog.id).label("total_requests"),
+                    func.sum(LLMUsageLog.total_tokens).label("total_tokens"),
+                    func.sum(LLMUsageLog.estimated_cost_usd).label("total_cost_usd"),
+                    func.avg(LLMUsageLog.latency_ms).label("avg_latency_ms")
+                ).group_by(LLMUsageLog.provider)
+            )
+            rows = result.all()
+            metrics = []
+            for row in rows:
+                metrics.append({
+                    "provider": row.provider,
+                    "total_requests": row.total_requests,
+                    "total_tokens": row.total_tokens or 0,
+                    "total_cost_usd": float(row.total_cost_usd or 0.0),
+                    "avg_latency_ms": float(row.avg_latency_ms or 0.0)
+                })
+            return {"metrics": metrics}
+    except Exception as e:
+        return {"metrics": [], "error": str(e)}
 
 
 

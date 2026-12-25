@@ -140,6 +140,12 @@ def test_generate_endpoint_tool_calling_gemini():
     assert "ticker" in data["tool_calls"][0]["arguments"]
 
 
+def test_metrics_endpoint():
+    response = client.get("/api/v1/metrics")
+    assert response.status_code == 200
+    data = response.json()
+    assert "metrics" in data
+
 
 
 

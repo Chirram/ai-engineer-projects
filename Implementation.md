@@ -129,6 +129,28 @@ Phase 10: Tool/function calling.
 
 Phase 11: Reliability mechanisms.
 
+- __Retries with Exponential Backoff (`tenacity`)__:
+
+  - Wrap provider API calls (generate & stream) with intelligent retry logic using `tenacity` to handle transient network errors, rate limits (HTTP 429), and server errors (HTTP 5xx).
+  - Configure configurable retry policies (max attempts, multiplier, wait intervals, and retryable exception filtering).
+
+- __Timeout Handling__:
+
+  - Enforce strict request-level and provider-level timeouts (e.g., using `asyncio.wait_for` or client timeout settings) to prevent hung requests or blocked connections when upstream LLM providers are slow or unresponsive.
+
+- __Circuit Breaker Pattern__:
+
+  - Implement a circuit breaker (or state tracking per provider) to temporarily short-circuit requests to a failing provider (e.g., if Groq or Gemini experiences an outage or consecutive failures), falling back gracefully or failing fast to preserve system stability.
+
+- __Fallback Providers__:
+
+  - Add capability to fallback from a primary provider (e.g., Groq) to a secondary provider (e.g., Gemini) or mock provider if the primary provider repeatedly fails or throws persistent errors.
+
+- __Comprehensive Error Handling & Unit Tests__:
+
+  - Define custom exception classes (`RateLimitError`, `ProviderTimeoutError`, `AuthenticationError`, `UpstreamServiceError`).
+
+
 Phase 12: Usage tracking, cost calculation and observability.
 
 Phase 13: Automated testing and final architecture review.
