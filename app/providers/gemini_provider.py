@@ -1,23 +1,21 @@
 from typing import AsyncIterator, List
-import os
 from app.providers.base import BaseLLMProvider
 from app.config import settings
 from app.models import GenerateRequest, GenerationResponse, TokenUsage
 
 
 class GeminiProvider(BaseLLMProvider):
-    """Google Gemini LLM provider implementation using official Google GenAI SDK (with lazy import fallback)."""
+    """Google Gemini LLM provider implementation using official Google GenAI SDK (with lazy import)."""
 
     def __init__(self, api_key: str | None = None) -> None:
         self.api_key = api_key or settings.GEMINI_API_KEY
-        self._genai = None
-        if self.api_key and "placeholder" not in self.api_key:
-            try:
-                import google.generativeai as genai
+        try:
+            import google.generativeai as genai
+            if self.api_key:
                 genai.configure(api_key=self.api_key)
-                self._genai = genai
-            except Exception:
-                pass
+            self._genai = genai
+        except Exception:
+            self._genai = None
 
     def _prepare_prompt(self, request: GenerateRequest) -> str | List[str]:
         if request.prompt:
@@ -34,23 +32,8 @@ class GeminiProvider(BaseLLMProvider):
         model_name = request.model or settings.DEFAULT_GEMINI_MODEL
         prompt = self._prepare_prompt(request)
 
-        if not self.api_key or "placeholder" in self.api_key or not self._genai:
-            prompt_text = request.prompt or (request.messages[-1].content if request.messages else "Hello")
-            content = f"[Gemini Mock SDK Response] Echoing prompt: '{prompt_text}' using model {model_name}"
-            return GenerationResponse(
-                id=f"gemini-sdk-mock-{id(request)}",
-                provider="gemini",
-                model=model_name,
-                content=content,
-                finish_reason="stop",
-                usage=TokenUsage(
-                    prompt_tokens=12,
-                    completion_tokens=18,
-                    total_tokens=30,
-                    estimated_cost_usd=0.0002
-                ),
-                correlation_id="mock-correlation-id"
-            )
+        if not self._genai:
+            raise RuntimeError("google.generativeai SDK is not installed or failed to initialize.")
 
         generation_config = {}
         if request.temperature is not None:
@@ -96,16 +79,8 @@ class GeminiProvider(BaseLLMProvider):
         model_name = request.model or settings.DEFAULT_GEMINI_MODEL
         prompt = self._prepare_prompt(request)
 
-        if not self.api_key or "placeholder" in self.api_key or not self._genai:
-            prompt_text = request.prompt or (request.messages[-1].content if request.messages else "Hello")
-            chunks = [
-                "[Gemini SDK Stream Mock] ",
-                f"Streaming response for: '{prompt_text}' ",
-                f"using {model_name}."
-            ]
-            for chunk in chunks:
-                yield chunk
-            return
+        if not self._genai:
+            raise RuntimeError("google.generativeai SDK is not installed or failed to initialize.")
 
         generation_config = {}
         if request.temperature is not None:
@@ -129,5 +104,7 @@ class GeminiProvider(BaseLLMProvider):
         for chunk in response_stream:
             if chunk.text:
                 yield chunk.text
+
+
 
 

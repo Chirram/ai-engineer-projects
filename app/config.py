@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     GROQ_API_KEY: str = "gsk-placeholder-groq-key"
     GEMINI_API_KEY: str = "AI-placeholder-gemini-key"
 
+    # Feature Flag for Mock Providers
+    USE_MOCK_PROVIDERS: bool = False
+
     # Application Settings
     APP_ENV: str = "development"
     DEBUG: bool = True
