@@ -5,11 +5,15 @@ venv_site_packages = os.path.abspath(os.path.join(os.path.dirname(__file__), "..
 if venv_site_packages not in sys.path:
     sys.path.insert(0, venv_site_packages)
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, status
+from fastapi.responses import StreamingResponse
+from app.models import GenerateRequest, GenerationResponse
+from app.providers.factory import LLMFactory
+from app.config import settings
 
 app = FastAPI(
     title="Day 3 LLM Integration Platform",
-    description="Production-quality LLM integration service supporting OpenAI, Anthropic, streaming, tools, and robustness patterns.",
+    description="Production-quality LLM integration service supporting Groq and Gemini with Strategy pattern, streaming, and mock feature flags.",
     version="1.0.0",
 )
 
@@ -21,5 +25,31 @@ async def health_check() -> dict[str, str]:
     Similar to Spring Boot Actuator's /actuator/health endpoint.
     """
     return {"status": "healthy", "service": "day3-llm-integration"}
+
+
+@app.post("/api/v1/generate", response_model=GenerationResponse, tags=["Generation"])
+async def generate_text(request: GenerateRequest) -> GenerationResponse:
+    """Synchronous / Asynchronous generation endpoint.
+
+    Uses LLMFactory (Strategy pattern) to resolve the appropriate provider (Groq or Gemini,
+    either real SDK adapters or mock providers based on USE_MOCK_PROVIDERS flag).
+    If request.stream is True, streams the response via Server-Sent Events (SSE).
+    """
+    try:
+        provider = LLMFactory.get_provider(request.provider)
+        
+        if request.stream:
+            async def event_generator():
+                async for chunk in provider.stream(request):
+                    yield chunk
+            return StreamingResponse(event_generator(), media_type="text/event-stream")
+        
+        response = await provider.generate(request)
+        return response
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
 
 
