@@ -60,6 +60,29 @@ class GenerateRequest(BaseModel):
         None, description="List of available tools/functions for tool calling (Phase 10)"
     )
 
+    model_config = {
+        "json_schema_extra": {
+            "examples": [
+                {
+                    "prompt": "Explain quantum computing in 2 sentences.",
+                    "provider": "groq",
+                    "model": "llama-3.3-70b-versatile",
+                    "temperature": 0.7,
+                    "max_tokens": 1024,
+                    "stream": False
+                },
+                {
+                    "prompt": "Write a short poem about an AI.",
+                    "provider": "gemini",
+                    "model": "gemini-1.5-flash",
+                    "temperature": 0.8,
+                    "max_tokens": 512,
+                    "stream": True
+                }
+            ]
+        }
+    }
+
 
 class TokenUsage(BaseModel):
     """Token usage statistics for cost calculation and observability."""
