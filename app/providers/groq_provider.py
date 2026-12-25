@@ -1,17 +1,31 @@
 import json
 from typing import AsyncIterator, List
 from groq import AsyncGroq
+from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type, before_sleep_log
+import logging
 from app.providers.base import BaseLLMProvider
 from app.config import settings
 from app.models import GenerateRequest, GenerationResponse, TokenUsage, Message, ToolCall
 
+logger = logging.getLogger(__name__)
+
 
 class GroqProvider(BaseLLMProvider):
-    """Groq LLM provider implementation using official AsyncGroq SDK."""
+    """Groq LLM provider implementation using official AsyncGroq SDK with resilience (tenacity retries)."""
 
     def __init__(self, api_key: str | None = None) -> None:
         self.api_key = api_key or settings.GROQ_API_KEY
         self.client = AsyncGroq(api_key=self.api_key)
+
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=1, max=10),
+        retry=retry_if_exception_type((Exception,)),
+        before_sleep=before_sleep_log(logger, logging.WARNING),
+        reraise=True
+    )
+    async def _call_groq_api(self, kwargs: dict):
+        return await self.client.chat.completions.create(**kwargs)
 
     async def generate(self, request: GenerateRequest) -> GenerationResponse:
         model = request.model or settings.DEFAULT_GROQ_MODEL
@@ -45,7 +59,7 @@ class GroqProvider(BaseLLMProvider):
                 "content": f"Please respond strictly in JSON format matching this JSON schema: {json.dumps(request.response_schema)}"
             })
 
-        response = await self.client.chat.completions.create(**kwargs)
+        response = await self._call_groq_api(kwargs)
 
         choice = response.choices[0]
         usage = response.usage
@@ -116,11 +130,12 @@ class GroqProvider(BaseLLMProvider):
                 "content": f"Please respond strictly in JSON format matching this JSON schema: {json.dumps(request.response_schema)}"
             })
 
-        stream_response = await self.client.chat.completions.create(**kwargs)
+        stream_response = await self._call_groq_api(kwargs)
 
         async for chunk in stream_response:
             if chunk.choices and chunk.choices[0].delta and chunk.choices[0].delta.content:
                 yield chunk.choices[0].delta.content
+
 
 
 
