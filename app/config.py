@@ -31,6 +31,13 @@ class Settings(BaseSettings):
     DEFAULT_GROQ_MODEL: str = "llama-3.3-70b-versatile"
     DEFAULT_GEMINI_MODEL: str = "gemini-1.5-flash"
 
+    # Reliability and Fallback Configuration
+    DEFAULT_TIMEOUT_SECONDS: float = 30.0
+    CIRCUIT_BREAKER_THRESHOLD: int = 5
+    CIRCUIT_BREAKER_RECOVERY_SECONDS: float = 30.0
+    ENABLE_FALLBACK: bool = True
+    FALLBACK_PROVIDER: str = "gemini"
+
 
 # Global settings instance (singleton pattern)
 settings = Settings()

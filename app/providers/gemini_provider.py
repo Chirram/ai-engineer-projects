@@ -10,16 +10,11 @@ logger = logging.getLogger(__name__)
 
 
 class GeminiProvider(BaseLLMProvider):
-    """Google Gemini LLM provider implementation using official Google GenAI SDK with resilience (tenacity retries, timeouts, circuit breaker, fallback)."""
+    """Google Gemini provider implementation using official Google GenAI SDK with tenacity retries and timeouts."""
 
-    _failure_count: int = 0
-    _circuit_open_until: float = 0.0
-    _FAILURE_THRESHOLD: int = 5
-    _RECOVERY_TIME_SECONDS: float = 30.0
-
-    def __init__(self, api_key: str | None = None, timeout_seconds: float = 30.0) -> None:
+    def __init__(self, api_key: str | None = None, timeout_seconds: float | None = None) -> None:
         self.api_key = api_key or settings.GEMINI_API_KEY
-        self.timeout_seconds = timeout_seconds
+        self.timeout_seconds = timeout_seconds if timeout_seconds is not None else settings.DEFAULT_TIMEOUT_SECONDS
         try:
             import google.generativeai as genai
             if self.api_key:
@@ -47,24 +42,11 @@ class GeminiProvider(BaseLLMProvider):
         reraise=True
     )
     async def _call_gemini_api(self, gemini_model, prompt):
-        import time
-        if GeminiProvider._circuit_open_until > time.time():
-            raise RuntimeError("Circuit breaker is OPEN for GeminiProvider due to consecutive failures.")
-
-        try:
-            loop = asyncio.get_running_loop()
-            response = await asyncio.wait_for(
-                loop.run_in_executor(None, lambda: gemini_model.generate_content(prompt)),
-                timeout=self.timeout_seconds
-            )
-            GeminiProvider._failure_count = 0
-            return response
-        except Exception as e:
-            GeminiProvider._failure_count += 1
-            if GeminiProvider._failure_count >= GeminiProvider._FAILURE_THRESHOLD:
-                GeminiProvider._circuit_open_until = time.time() + GeminiProvider._RECOVERY_TIME_SECONDS
-                logger.error(f"Circuit breaker tripped for GeminiProvider! Opening for {GeminiProvider._RECOVERY_TIME_SECONDS}s.")
-            raise e
+        loop = asyncio.get_running_loop()
+        return await asyncio.wait_for(
+            loop.run_in_executor(None, lambda: gemini_model.generate_content(prompt)),
+            timeout=self.timeout_seconds
+        )
 
     async def generate(self, request: GenerateRequest) -> GenerationResponse:
         model_name = request.model or settings.DEFAULT_GEMINI_MODEL
@@ -104,15 +86,7 @@ class GeminiProvider(BaseLLMProvider):
         try:
             response = await self._call_gemini_api(gemini_model, prompt)
         except Exception as primary_err:
-            logger.warning(f"GeminiProvider primary call failed ({primary_err}). Attempting fallback to GroqProvider.")
-            try:
-                from app.providers.groq_provider import GroqProvider
-                groq_fallback = GroqProvider(api_key=settings.GROQ_API_KEY)
-                fallback_req = request.model_copy(update={"provider": "groq", "model": settings.DEFAULT_GROQ_MODEL})
-                return await groq_fallback.generate(fallback_req)
-            except Exception as fallback_err:
-                logger.error(f"GeminiProvider fallback to GroqProvider also failed: {fallback_err}")
-                raise primary_err
+            raise primary_err
 
         content = response.text if response and hasattr(response, "text") else ""
         
@@ -194,12 +168,7 @@ class GeminiProvider(BaseLLMProvider):
                 if chunk.text:
                     yield chunk.text
         except Exception as primary_err:
-            logger.warning(f"GeminiProvider stream failed ({primary_err}). Attempting fallback to GroqProvider stream.")
-            from app.providers.groq_provider import GroqProvider
-            groq_fallback = GroqProvider(api_key=settings.GROQ_API_KEY)
-            fallback_req = request.model_copy(update={"provider": "groq", "model": settings.DEFAULT_GROQ_MODEL})
-            async for chunk in groq_fallback.stream(fallback_req):
-                yield chunk
+            raise primary_err
 
 
 
