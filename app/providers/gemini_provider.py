@@ -1,7 +1,7 @@
 from typing import AsyncIterator, List
 from app.providers.base import BaseLLMProvider
 from app.config import settings
-from app.models import GenerateRequest, GenerationResponse, TokenUsage
+from app.models import GenerateRequest, GenerationResponse, TokenUsage, ToolCall
 
 
 class GeminiProvider(BaseLLMProvider):
@@ -41,9 +41,26 @@ class GeminiProvider(BaseLLMProvider):
         if request.max_tokens is not None:
             generation_config["max_output_tokens"] = request.max_tokens
 
+        # Configure tools for Gemini if provided
+        tools_param = None
+        if request.tools:
+            tools_param = [
+                {
+                    "function_declarations": [
+                        {
+                            "name": tool.name,
+                            "description": tool.description,
+                            "parameters": tool.parameters,
+                        }
+                        for tool in request.tools
+                    ]
+                }
+            ]
+
         gemini_model = self._genai.GenerativeModel(
             model_name=model_name,
-            generation_config=generation_config if generation_config else None
+            generation_config=generation_config if generation_config else None,
+            tools=tools_param
         )
 
         import asyncio
@@ -55,6 +72,33 @@ class GeminiProvider(BaseLLMProvider):
 
         content = response.text if response and hasattr(response, "text") else ""
         
+        tool_calls = None
+        finish_reason = "stop"
+        
+        # Check if Gemini response includes function calls
+        try:
+            if response and hasattr(response, "candidates") and response.candidates:
+                candidate = response.candidates[0]
+                if candidate.finish_reason:
+                    finish_reason = str(candidate.finish_reason)
+                if hasattr(candidate, "content") and candidate.content and candidate.content.parts:
+                    for part in candidate.content.parts:
+                        if hasattr(part, "function_call") and part.function_call:
+                            fc = part.function_call
+                            if tool_calls is None:
+                                tool_calls = []
+                            args_dict = dict(fc.args) if hasattr(fc, "args") else {}
+                            tool_calls.append(
+                                ToolCall(
+                                    id=f"gemini_call_{id(fc)}",
+                                    name=fc.name,
+                                    arguments=args_dict
+                                )
+                            )
+                            finish_reason = "tool_calls"
+        except Exception:
+            pass
+
         prompt_tokens = len(prompt.split()) * 2
         completion_tokens = len(content.split()) * 2
         total_tokens = prompt_tokens + completion_tokens
@@ -65,14 +109,15 @@ class GeminiProvider(BaseLLMProvider):
             provider="gemini",
             model=model_name,
             content=content,
-            finish_reason="stop",
+            finish_reason=finish_reason,
             usage=TokenUsage(
                 prompt_tokens=prompt_tokens,
                 completion_tokens=completion_tokens,
                 total_tokens=total_tokens,
                 estimated_cost_usd=round(estimated_cost, 6)
             ),
-            correlation_id="gemini-corr-id"
+            correlation_id="gemini-corr-id",
+            tool_calls=tool_calls
         )
 
     async def stream(self, request: GenerateRequest) -> AsyncIterator[str]:
@@ -104,6 +149,7 @@ class GeminiProvider(BaseLLMProvider):
         for chunk in response_stream:
             if chunk.text:
                 yield chunk.text
+
 
 
 
