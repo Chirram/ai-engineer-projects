@@ -1,4 +1,5 @@
 import json
+import asyncio
 from typing import AsyncIterator, List
 from groq import AsyncGroq
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type, before_sleep_log
@@ -11,11 +12,17 @@ logger = logging.getLogger(__name__)
 
 
 class GroqProvider(BaseLLMProvider):
-    """Groq LLM provider implementation using official AsyncGroq SDK with resilience (tenacity retries)."""
+    """Groq LLM provider implementation using official AsyncGroq SDK with resilience (tenacity retries, timeouts, circuit breaker)."""
 
-    def __init__(self, api_key: str | None = None) -> None:
+    _failure_count: int = 0
+    _circuit_open_until: float = 0.0
+    _FAILURE_THRESHOLD: int = 5
+    _RECOVERY_TIME_SECONDS: float = 30.0
+
+    def __init__(self, api_key: str | None = None, timeout_seconds: float = 30.0) -> None:
         self.api_key = api_key or settings.GROQ_API_KEY
-        self.client = AsyncGroq(api_key=self.api_key)
+        self.timeout_seconds = timeout_seconds
+        self.client = AsyncGroq(api_key=self.api_key, timeout=timeout_seconds)
 
     @retry(
         stop=stop_after_attempt(3),
@@ -25,7 +32,23 @@ class GroqProvider(BaseLLMProvider):
         reraise=True
     )
     async def _call_groq_api(self, kwargs: dict):
-        return await self.client.chat.completions.create(**kwargs)
+        import time
+        if GroqProvider._circuit_open_until > time.time():
+            raise RuntimeError("Circuit breaker is OPEN for GroqProvider due to consecutive failures.")
+
+        try:
+            response = await asyncio.wait_for(
+                self.client.chat.completions.create(**kwargs),
+                timeout=self.timeout_seconds
+            )
+            GroqProvider._failure_count = 0
+            return response
+        except Exception as e:
+            GroqProvider._failure_count += 1
+            if GroqProvider._failure_count >= GroqProvider._FAILURE_THRESHOLD:
+                GroqProvider._circuit_open_until = time.time() + GroqProvider._RECOVERY_TIME_SECONDS
+                logger.error(f"Circuit breaker tripped for GroqProvider! Opening for {GroqProvider._RECOVERY_TIME_SECONDS}s.")
+            raise e
 
     async def generate(self, request: GenerateRequest) -> GenerationResponse:
         model = request.model or settings.DEFAULT_GROQ_MODEL
